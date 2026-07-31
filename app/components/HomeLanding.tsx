@@ -37,12 +37,20 @@ export function HomeLanding() {
           <Link href="/" className="flex items-center gap-2" aria-label="Gellog home">
             <GellogLogo size={40} priority />
           </Link>
-          <Link
-            href="/login"
-            className="text-sm font-medium text-[color:var(--color-text-secondary)] transition-colors hover:text-[#A85530]"
-          >
-            Log in
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/my-salons"
+              className="text-sm font-medium text-[color:var(--color-text-secondary)] transition-colors hover:text-[#A85530]"
+            >
+              Salon owners
+            </Link>
+            <Link
+              href="/login"
+              className="text-sm font-medium text-[color:var(--color-text-secondary)] transition-colors hover:text-[#A85530]"
+            >
+              Log in
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -63,13 +71,22 @@ export function HomeLanding() {
               Gellog is your pocket diary for gelato: log tastings, explore salons,
               and connect with friends — without noise.
             </p>
-            <div className="mt-10 flex justify-center">
+            <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
                 href="/signup"
                 className="inline-flex h-12 min-w-[200px] items-center justify-center rounded-full px-10 text-base font-semibold text-white shadow-sm transition-[filter] hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A85530] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
                 style={{ backgroundColor: terracotta }}
               >
                 Start logging
+              </Link>
+              {/* Salon owners land here too — give them a first-screen route in
+                  instead of burying the claim flow further down the page. */}
+              <Link
+                href="/search"
+                className="inline-flex h-12 min-w-[200px] items-center justify-center rounded-full border px-10 text-base font-semibold transition-colors hover:bg-[color-mix(in_srgb,var(--color-text-primary)_6%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A85530] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900"
+                style={{ borderColor: terracotta, color: terracotta }}
+              >
+                I own a salon
               </Link>
             </div>
           </div>
