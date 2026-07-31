@@ -19,8 +19,11 @@ import { useSalonVitrine } from "@/src/lib/use-salon-vitrine";
 import { LOCATION_DENIED_USER_MESSAGE } from "@/src/lib/locationMessages";
 import { userFacingSaveError } from "@/src/lib/userFacingError";
 import { updateIceCreamLog } from "./updateIceCreamLog";
+import { PhotoCropper } from "@/src/components/PhotoCropper";
+import { LOG_PHOTO_ASPECT } from "@/src/lib/imageUtils";
+import { createClient } from "@/src/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 type LogFlavourRow = {
   id: string;
@@ -328,6 +331,32 @@ export function EditIceCreamLogForm({ userId, log }: EditIceCreamLogFormProps) {
   );
   const [hidePriceFromOthers, setHidePriceFromOthers] = useState(log.hide_price ?? false);
 
+  // Photo editing: `photoPath` is the storage path saved on the log, `photoFile`
+  // a newly cropped replacement that still needs uploading on save.
+  const [photoPath, setPhotoPath] = useState<string | null>(log.photo_url);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
+
+  const displayedPhotoUrl =
+    photoPreview ??
+    (photoPath
+      ? photoPath.startsWith("http")
+        ? photoPath
+        : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/log-photos/${photoPath}`
+      : null);
+
   const visitedAt = buildVisitedAt(selectedDay, selectedHour, selectedMinute);
   const selectedFlavours = useMemo(
     () =>
@@ -524,6 +553,26 @@ export function EditIceCreamLogForm({ userId, log }: EditIceCreamLogFormProps) {
     setSubmitting(true);
 
     try {
+      // Upload a newly cropped photo before saving, so a failed upload aborts
+      // the whole edit rather than leaving the log pointing at the old image.
+      let nextPhotoPath = photoPath;
+      if (photoFile) {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error("You must be logged in to upload a photo.");
+        const filePath = `${user.id}/${Date.now()}.webp`;
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from("log-photos")
+          .upload(filePath, photoFile, {
+            cacheControl: "3600",
+            contentType: "image/webp",
+          });
+        if (uploadError) throw uploadError;
+        nextPhotoPath = uploadData?.path ?? null;
+      }
+
       const result = await updateIceCreamLog({
         userId,
         logId: log.id,
@@ -539,7 +588,7 @@ export function EditIceCreamLogForm({ userId, log }: EditIceCreamLogFormProps) {
         vessel,
         pricePaid,
         hidePriceFromOthers,
-        photoUrl: log.photo_url,
+        photoUrl: nextPhotoPath,
         photoVisibility,
         savedWeatherTempC: log.weather_temp_c,
         savedWeatherCondition: log.weather_condition,
@@ -551,6 +600,12 @@ export function EditIceCreamLogForm({ userId, log }: EditIceCreamLogFormProps) {
       });
 
       if (!result.ok) throw result.error;
+
+      // Drop the replaced image only once the row points elsewhere, so a failed
+      // delete can never orphan a log from its photo.
+      if (log.photo_url && log.photo_url !== nextPhotoPath && !log.photo_url.startsWith("http")) {
+        await createClient().storage.from("log-photos").remove([log.photo_url]);
+      }
 
       router.push("/icecream/feed");
     } catch (err) {
@@ -982,7 +1037,76 @@ export function EditIceCreamLogForm({ userId, log }: EditIceCreamLogFormProps) {
           ) : null}
         </div>
 
-        {log.photo_url ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
+            Photo
+          </span>
+          {displayedPhotoUrl ? (
+            <>
+              <div
+                style={{ aspectRatio: String(LOG_PHOTO_ASPECT) }}
+                className="relative w-full overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-800"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={displayedPhotoUrl}
+                  alt="Your log photo"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="pressable flex-1 rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-800 dark:border-zinc-600 dark:text-zinc-100"
+                >
+                  Change photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoFile(null);
+                    setPhotoPath(null);
+                  }}
+                  className="pressable rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-600 dark:border-zinc-600 dark:text-zinc-300"
+                >
+                  Remove
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="pressable flex h-[120px] w-full items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 text-sm text-zinc-500 dark:border-zinc-600 dark:text-zinc-400"
+            >
+              Tap to add photo
+            </button>
+          )}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              if (file) setPendingPhoto(file);
+              e.target.value = "";
+            }}
+          />
+          {pendingPhoto ? (
+            <PhotoCropper
+              file={pendingPhoto}
+              onCancel={() => setPendingPhoto(null)}
+              onConfirm={(cropped) => {
+                setPhotoFile(cropped);
+                setPendingPhoto(null);
+              }}
+            />
+          ) : null}
+        </div>
+
+        {displayedPhotoUrl ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
               Who can see this photo?

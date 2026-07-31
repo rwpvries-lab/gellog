@@ -77,6 +77,7 @@ export async function updateIceCreamLog(
           ? Math.round(parseFloat(input.pricePaid.replace(",", ".")) * 100)
           : null,
       hide_price: input.hidePriceFromOthers,
+      photo_url: input.photoUrl,
       photo_visibility: input.photoUrl ? input.photoVisibility : "public",
       weather_temp_c: input.capturedWeather?.temperature ?? input.savedWeatherTempC,
       weather_condition: input.capturedWeather

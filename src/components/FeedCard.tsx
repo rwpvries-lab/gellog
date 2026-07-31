@@ -626,7 +626,7 @@ export function FeedCard({
           <>
             {/* Variant A: photo header with rating badge */}
             {feedHeroVisible && photoUrl ? (
-              <div className="relative aspect-[16/10] w-full overflow-hidden">
+              <div className="relative aspect-[4/3] w-full overflow-hidden">
                 {!photoImgError ? (
                   <Image
                     src={photoUrl}
