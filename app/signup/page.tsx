@@ -14,6 +14,7 @@ import {
   isNativeGoogleShell,
 } from "@/src/lib/google-signin";
 import { AppleSignInButton } from "@/app/components/AppleSignInButton";
+import { usernameStepOr } from "@/src/lib/username-step";
 import { TermsGate } from "@/app/components/TermsGate";
 import { Toast, useToast } from "@/src/components/Toast";
 import Link from "next/link";
@@ -170,7 +171,7 @@ export default function SignupPage() {
     try {
       // Establishes the Supabase session and persists Apple's first-sign-in name.
       await signInWithApple(supabase);
-      router.push("/");
+      router.push(await usernameStepOr(supabase, "/"));
       router.refresh();
     } catch (err) {
       // Surface the real reason (e.g. iPad presentation/availability failures)

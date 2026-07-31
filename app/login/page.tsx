@@ -17,6 +17,7 @@ import {
   isNativeGoogleShell,
 } from "@/src/lib/google-signin";
 import { AppleSignInButton } from "@/app/components/AppleSignInButton";
+import { usernameStepOr } from "@/src/lib/username-step";
 import { TermsGate } from "@/app/components/TermsGate";
 
 function GoogleIcon() {
@@ -89,7 +90,7 @@ export default function LoginPage() {
       // Native iOS: prompt for push + register the device (no-op on web).
       void registerPushNotifications(supabase);
       const next = searchParams.get("next") || "/";
-      router.push(next);
+      router.push(await usernameStepOr(supabase, next));
       router.refresh();
     } catch (err) {
       // Surface the real reason (e.g. iPad presentation/availability failures)
