@@ -1,8 +1,16 @@
 "use client";
 
 import { PhotoCropper } from "@/src/components/PhotoCropper";
+import { LogPhoto } from "@/src/components/LogPhoto";
 import { LOG_PHOTO_ASPECT } from "@/src/lib/imageUtils";
+import Image from "next/image";
 import { useState } from "react";
+
+/** Stand-ins for pre-cropper logs, which kept whatever aspect the camera gave. */
+const LEGACY_PHOTOS = [
+  { src: "/screenshot-feed.png", label: "1169×1680 portrait" },
+  { src: "/icon-1024.png", label: "1024×1024 square" },
+] as const;
 
 /**
  * Builds a tall portrait test image with labelled bands, so the crop result
@@ -92,13 +100,37 @@ export function DevPhotoCropHarness() {
         </div>
       ) : null}
 
+      <section className="mt-6 flex flex-col gap-4 border-t pt-6">
+        <h2 className="font-serif text-lg font-semibold">
+          Legacy log photos — old frame vs LogPhoto
+        </h2>
+        {LEGACY_PHOTOS.map((p) => (
+          <div key={p.src} className="flex flex-col gap-2">
+            <p className="font-mono text-xs">{p.label}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <p className="mb-1 text-xs">before (fixed 4:3)</p>
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
+                  <Image src={p.src} alt="" fill sizes="200px" className="object-cover" />
+                </div>
+              </div>
+              <div>
+                <p className="mb-1 text-xs">after</p>
+                <LogPhoto src={p.src} alt="" sizes="200px" onError={() => {}} className="rounded-xl" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </section>
+
       {file ? (
         <PhotoCropper
           file={file}
           onCancel={() => setFile(null)}
           onConfirm={(cropped) => {
             const url = URL.createObjectURL(cropped);
-            const probe = new Image();
+            // Not `new Image()` — the next/image import shadows the global.
+            const probe = document.createElement("img");
             probe.onload = () =>
               setResult({
                 url,

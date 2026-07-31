@@ -1,5 +1,4 @@
 import { createClient } from "@/src/lib/supabase/client";
-import { resizeImageBeforeUpload } from "@/src/lib/imageUtils";
 import type { LogFlowState } from "./logFlowReducer";
 
 /**
@@ -19,11 +18,15 @@ export type SubmitIceCreamLogResult =
  * Inserts `ice_cream_logs` + `log_flavours` using the production column names (see EditIceCreamLogForm).
  * If flavour rows fail to insert, deletes the parent log to avoid orphans (SDK has no multi-statement txn).
  */
+export type SubmitStage = "uploading-photo" | "saving";
+
 export async function submitIceCreamLog(args: {
   userId: string;
   state: LogFlowState;
+  /** Reports which step is in flight so the CTA can say more than "Scooping…". */
+  onStage?: (stage: SubmitStage) => void;
 }): Promise<SubmitIceCreamLogResult> {
-  const { userId, state } = args;
+  const { userId, state, onStage } = args;
 
   const trimmedSalon = state.step1.salonInput.trim();
   if (!trimmedSalon) {
@@ -66,12 +69,15 @@ export async function submitIceCreamLog(args: {
     if (!user) {
       return { ok: false, error: new Error("You must be logged in to upload a photo.") };
     }
+    onStage?.("uploading-photo");
     try {
-      const blob = await resizeImageBeforeUpload(state.step3.photoFile, 1200, 0.85);
+      // The cropper already emitted a bounded WebP; re-running the resize here
+      // would decode and lossily re-encode the same image a second time on the
+      // slowest step of publishing.
       const filePath = `${user.id}/${Date.now()}.webp`;
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from("log-photos")
-        .upload(filePath, blob, {
+        .upload(filePath, state.step3.photoFile, {
           cacheControl: "3600",
           contentType: "image/webp",
         });
@@ -83,6 +89,8 @@ export async function submitIceCreamLog(args: {
       return { ok: false, error: e };
     }
   }
+
+  onStage?.("saving");
 
   const visitedAtIso = visitedAtToIsoUtc(state);
   const isRetroactive = Date.now() - new Date(visitedAtIso).getTime() > 60 * 60 * 1000;

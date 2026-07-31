@@ -13,7 +13,7 @@ import {
   flowFingerprint,
   logFlowReducer,
 } from "./logFlowReducer";
-import { submitIceCreamLog, visitedAtToIsoUtc } from "./submitIceCreamLog";
+import { submitIceCreamLog, visitedAtToIsoUtc, type SubmitStage } from "./submitIceCreamLog";
 import { hapticImpactLight } from "@/src/lib/haptics";
 import { isVisitedAtValid } from "@/src/lib/visitedAtValidator";
 import { Step1_SalonDate } from "./steps/Step1_SalonDate";
@@ -64,6 +64,9 @@ export function LogStepWrapper({
   const baselineFingerprint = useRef(flowFingerprint(initial));
   const [discardOpen, setDiscardOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Uploading a photo is the slow step and can take a while on mobile data;
+  // naming it beats a generic spinner the user can't distinguish from a hang.
+  const [submitStage, setSubmitStage] = useState<SubmitStage | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [step1DateError, setStep1DateError] = useState<string | null>(null);
   const pendingLeaveRef = useRef<
@@ -167,8 +170,10 @@ export function LogStepWrapper({
       return;
     }
     setSubmitting(true);
-    const result = await submitIceCreamLog({ userId, state });
+    setSubmitStage(null);
+    const result = await submitIceCreamLog({ userId, state, onStage: setSubmitStage });
     setSubmitting(false);
+    setSubmitStage(null);
     if (result.ok) {
       void hapticImpactLight();
       // Land on the feed after publishing, via the Next.js router rather than
@@ -292,7 +297,11 @@ export function LogStepWrapper({
             className="pressable inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--brand-primary)] px-6 font-sans text-base font-medium text-[color:var(--text-inverse)] transition hover:bg-[color:var(--brand-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--background-primary)] disabled:opacity-60"
           >
             {submitting ? (
-              "Scooping…"
+              submitStage === "uploading-photo" ? (
+                "Uploading photo…"
+              ) : (
+                "Scooping…"
+              )
             ) : (
               <>
                 Publish <span aria-hidden>✦</span>
