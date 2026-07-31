@@ -1,59 +1,93 @@
-# Overnight task summary
-_Branch: `chore/overnight-tests` — completed 2026-06-01_
+# RLS fixes: log visibility + salon-logos upload
 
-## What was done
+Branch: `fix/rls-log-visibility-and-logo-upload` (off `main`)
 
-### Task 1 — Test coverage (3 commits)
+## Bug 1 — private/friends-only logs publicly readable
 
-**Framework set up from scratch** — no test infrastructure existed.
-- Installed: `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@vitejs/plugin-react`
-- Added `vitest.config.ts` (jsdom environment, `@` path alias)
-- Added `src/test-setup.ts` (jest-dom matchers)
-- Added `"test": "vitest run"` and `"test:watch": "vitest"` scripts to `package.json`
+`public.ice_cream_logs` had two SELECT policies active at once:
+- `Logs visible to appropriate users` — correct public/own/friends logic
+- `ice_cream_logs_select_all` — `USING (true)`, unconditionally permissive
 
-**Tests written:**
+Postgres ORs RLS policies for the same command, so the `true` policy made
+every log readable by anyone regardless of `visibility`.
 
-| File | Tests | Coverage |
-|---|---|---|
-| `src/__tests__/flavour-utils.test.ts` | 18 unit tests | `mapFlavourToSlug` (8 cases), `getFlavourScoopUrl` (3), `gelatoTokensFromNullableTokens` (5) |
-| `src/__tests__/flavour-resolution.integration.test.ts` | 16 integration tests | `parse_compound_flavour`: 5 cases; `resolve_flavour`: 5 cases; `resolve_flavour_tokens`: 6 cases + 1 todo |
-| `src/components/Gelato/__tests__/Gelato.test.tsx` | 17 component tests | `<Gelato>` scoop / cone / cup variants; base-only, base+drizzle, base+drizzle+crumble; determinism |
+**Fix:** [`supabase/migrations/027_drop_ice_cream_logs_select_all.sql`](supabase/migrations/027_drop_ice_cream_logs_select_all.sql)
+drops only `ice_cream_logs_select_all`. No other policy on the table touched.
 
-**Test results:**
+## Bug 2 — salon-logos uploads silently failing
+
+The `salon-logos` storage bucket (`public = true`) had zero RLS policies on
+`storage.objects`. Every INSERT was rejected by the default-deny RLS
+behavior, so uploads have failed since launch (0 rows ever stored).
+
+Upload path (from `app/salon/[place_id]/dashboard/DashboardClient.tsx`):
 ```
-35 passed | 16 skipped (DB integration — need credentials) | 1 todo
+${salonProfile.place_id}/${Date.now()}.webp
 ```
+The folder prefix is `salon_profiles.place_id` (text), not `salon_profiles.id`
+(uuid) — corrected from the task's illustrative assumption after checking the
+actual upload code, per instructions.
 
-**To run DB integration tests**, add to `.env.local`:
-```
-NEXT_PUBLIC_SUPABASE_URL=https://dsnfqdpwvaxeghliytyi.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
-```
-Then `npm test`. The 16 skipped tests will activate automatically.
+**Fix:** [`supabase/migrations/028_salon_logos_storage_policies.sql`](supabase/migrations/028_salon_logos_storage_policies.sql)
+- `INSERT` policy, `authenticated` role: allowed only when the first path
+  segment matches a `salon_profiles` row where `is_claimed = true` and
+  `owner_id = auth.uid()` (mirrors the ownership check used elsewhere, e.g.
+  `salon_profiles_update_claim` and the `salon-covers` bucket policies).
+- `SELECT` policy, `public`: `bucket_id = 'salon-logos'`, matching the
+  existing pattern for `log-photos` / `salon-covers`.
 
-**Known gap** — 1 `.todo`: `owner_defined` source priority in `resolve_flavour_tokens` requires seeding a fixture row in the `flavours` table.
+Note: upload uses `upsert: true`. Since paths are timestamp-keyed
+(`Date.now()`), same-path collisions are effectively impossible in practice,
+so no UPDATE policy was added — out of the requested scope (INSERT + SELECT
+only).
 
----
+## Verification
 
-### Task 2 — Colour audit (2 commits)
+**Bug 1** — simulated as a non-owner authenticated user
+(`request.jwt.claim.sub` set to a profile with no friendship rows) against
+three logs:
+| log | owner | visibility | visible to test user? |
+|---|---|---|---|
+| `86f57ec1…` | other user | private | **no** (correct — was previously leaking) |
+| `b70af229…` | other user | friends | **no** (correct — not a friend) |
+| `35364799…` | other user | public | **yes** (correct) |
 
-**4 clear-cut fixes applied:**
-1. `VesselIllustration.tsx` — wrong CSS variable fallback `#F97316` → `#A85530`
-2. `MapClient.tsx` — highlighted map pin `#f97316` → `#A85530`
-3. `UpgradeButton.tsx` — `bg-orange-500/600` → `var(--brand-primary/hover)` on Stripe CTA
-4. `FollowButton.tsx` — Follow button aligned with the already-correct Following state
+Only the public log was returned. Confirmed via direct policy inspection
+(`pg_policies`) that `ice_cream_logs_select_all` is gone and
+`Logs visible to appropriate users` is the sole remaining SELECT policy.
 
-**5 ambiguous findings documented in `AUDIT.md`**, not touched:
-- `EditIceCreamLogForm.tsx` — mixed orange uses (buttons + tint surfaces)
-- `IceCreamHeatmap.tsx` — "today" ring (`ring-orange-400`)
-- Avatar placeholder gradients (`from-orange-400 to-teal-500`) in two files
-- Public profile page background gradient (`from-orange-50 to-teal-50`)
-- MapClient unlogged pin (`#0d9488` — old teal)
+**Bug 2** — confirmed via `pg_policies` that both new policies exist on
+`storage.objects` with the expected `bucket_id = 'salon-logos'` scoping and
+the `salon_profiles` ownership join. (No live upload was performed — that
+requires an authenticated browser session — but the policy logic was
+verified directly against the schema.)
 
----
+## `get_advisors` (security) — before vs after
 
-## What needs review
+**Before:** baseline set of pre-existing warnings (security-definer views,
+mutable search_path functions, extensions in public schema, `USING(true)`
+INSERT policies on `feedback`/`flavour_suggestions`/`salon_profiles`, public
+bucket listing warnings for `log-photos` and `salon-covers`, security-definer
+RPC exposure, leaked password protection). None reference `ice_cream_logs`
+select policies or `salon-logos`.
 
-1. **`AUDIT.md`** — 5 sections each with a specific question. Recommend reading top-to-bottom and resolving EditIceCreamLogForm first (most buttons, highest impact).
-2. **DB integration tests** — will show as skipped until `.env.local` credentials are set.
-3. **`owner_defined` todo** — needs a fixture row; worth adding if/when a salon creates a custom flavour in a dev environment.
+**After:** identical set, plus one new WARN:
+`public_bucket_allows_listing` for `salon-logos` — expected side effect of
+adding the public SELECT policy, and consistent with the pre-existing same
+warning already present for `log-photos` and `salon-covers`. No new
+ERROR-level findings. No findings related to the fixed bugs remain.
+
+## Scope
+
+- No auth code changed.
+- No changes to `main` (this branch is off `main`, not merged/deployed).
+- No RLS policies touched other than the two described above.
+- Migrations applied via `apply_migration` (Supabase MCP) and committed to
+  `supabase/migrations/` as `027_…` and `028_…`.
+
+## Note
+
+This file previously held an unrelated "overnight task summary" (tests +
+colour audit) committed on `main` at 620beb2. That content is preserved in
+git history; this branch replaces it with the summary for this task per the
+explicit instruction to produce a SUMMARY.md here.
