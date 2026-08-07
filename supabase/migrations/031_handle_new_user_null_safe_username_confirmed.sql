@@ -1,4 +1,4 @@
--- Fixes a signup-breaking bug in 028.
+-- Fixes a signup-breaking bug in 030.
 --
 -- `NULL::jsonb ? 'username'` evaluates to NULL, not false, and
 -- profiles.username_confirmed is NOT NULL — so any sign-up arriving with no
