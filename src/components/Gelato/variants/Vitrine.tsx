@@ -1,7 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { useRef } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { GelatoTokens } from "@/src/lib/gelato-tokens";
 import { BASE_TOKENS, DRIZZLE_TOKENS } from "@/src/lib/gelato-tokens";
 import { getCrumbleFill, makeCrumbleDots } from "./shared";
@@ -36,6 +36,16 @@ export type VitrineProps = {
   maxSelections?: number;
   /** Use the compact scroll layout (88 px tubs, 8 px gap) without interactive select behaviour. */
   narrow?: boolean;
+  /**
+   * Rendered as a final cell in the same grid, so an owner-facing "add" tile
+   * lines up with the real tubs instead of approximating their size.
+   */
+  trailingCell?: ReactNode;
+  /**
+   * Enables drag-to-reorder. Called with the dragged tub and the one it was
+   * dropped on; the caller owns the resulting order.
+   */
+  onReorder?: (fromId: string, toId: string) => void;
 };
 
 type LegacyVitrineProps = {
@@ -185,6 +195,107 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
   const legacyMaxWidth = isLegacyProps(props) ? props.size : undefined;
 
   const narrow = isLegacyProps(props) ? false : (props.narrow ?? false);
+  const trailingCell = isLegacyProps(props) ? undefined : props.trailingCell;
+  const onReorder = isLegacyProps(props) ? undefined : props.onReorder;
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+
+  /**
+   * Reordering runs on pointer events rather than HTML5 drag-and-drop, which
+   * never fires on touch — the tubs were draggable on a laptop and inert on the
+   * phone this app is designed for. One implementation now covers both.
+   *
+   * A mouse starts dragging once it moves past a small threshold; a finger has
+   * to press and hold first, so an ordinary swipe still scrolls the case.
+   */
+  const dragRef = useRef<{
+    id: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    active: boolean;
+    holdTimer: ReturnType<typeof setTimeout> | null;
+  } | null>(null);
+  // Set when a drag actually happened, so releasing doesn't also fire the tap
+  // handler and open the editor for whatever tub was underneath.
+  const suppressClickRef = useRef(false);
+
+  const MOUSE_DRAG_THRESHOLD_PX = 6;
+  const TOUCH_HOLD_MS = 300;
+
+  function endDrag() {
+    const current = dragRef.current;
+    if (current?.holdTimer) clearTimeout(current.holdTimer);
+    dragRef.current = null;
+    setDraggingId(null);
+    setDropTargetId(null);
+  }
+
+  /** Which tub is under the pointer right now, via the grid's data attributes. */
+  function tubIdAtPoint(x: number, y: number): string | null {
+    const el = document.elementFromPoint(x, y);
+    const cell = el?.closest<HTMLElement>("[data-vitrine-tub]");
+    return cell?.dataset.vitrineTub ?? null;
+  }
+
+  const dragProps = (id: string) =>
+    onReorder
+      ? {
+          "data-vitrine-tub": id,
+          onPointerDown: (e: React.PointerEvent) => {
+            if (e.button != null && e.button !== 0) return;
+            const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
+            dragRef.current = {
+              id,
+              pointerId: e.pointerId,
+              startX: e.clientX,
+              startY: e.clientY,
+              active: false,
+              holdTimer: isTouch
+                ? setTimeout(() => {
+                    if (dragRef.current?.id !== id) return;
+                    dragRef.current.active = true;
+                    setDraggingId(id);
+                  }, TOUCH_HOLD_MS)
+                : null,
+            };
+          },
+          onPointerMove: (e: React.PointerEvent) => {
+            const current = dragRef.current;
+            if (!current || current.pointerId !== e.pointerId) return;
+
+            if (!current.active) {
+              const movedFar =
+                Math.abs(e.clientX - current.startX) > MOUSE_DRAG_THRESHOLD_PX ||
+                Math.abs(e.clientY - current.startY) > MOUSE_DRAG_THRESHOLD_PX;
+              if (e.pointerType === "mouse" && movedFar) {
+                current.active = true;
+                setDraggingId(current.id);
+              } else if (movedFar) {
+                // Finger moved before the hold elapsed — that's a scroll, not a drag.
+                endDrag();
+                return;
+              }
+              if (!current.active) return;
+            }
+
+            e.preventDefault();
+            const over = tubIdAtPoint(e.clientX, e.clientY);
+            setDropTargetId(over && over !== current.id ? over : null);
+          },
+          onPointerUp: (e: React.PointerEvent) => {
+            const current = dragRef.current;
+            if (!current || current.pointerId !== e.pointerId) return endDrag();
+            if (current.active) {
+              const over = tubIdAtPoint(e.clientX, e.clientY);
+              suppressClickRef.current = true;
+              if (over && over !== current.id) onReorder(current.id, over);
+            }
+            endDrag();
+          },
+          onPointerCancel: () => endDrag(),
+        }
+      : {};
   const selectedCount = selectedFlavourIds?.length ?? 0;
   const atCap = maxSelections != null && selectedCount >= maxSelections;
 
@@ -394,23 +505,40 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
       );
     }
 
+    const isDragging = draggingId === flavour.id;
+    const isDropTarget = dropTargetId === flavour.id;
+
     return (
       <button
         key={flavour.id}
         type="button"
         aria-label={flavour.displayName}
         aria-pressed={isSelected}
-        onClick={() => onTabClick(flavour.id)}
+        onClick={() => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          onTabClick(flavour.id);
+        }}
         onMouseEnter={(event) => { event.currentTarget.style.transform = "scale(1.02)"; }}
         onMouseLeave={(event) => { event.currentTarget.style.transform = "scale(1)"; }}
         onFocus={(event) => { event.currentTarget.style.outline = "2px solid var(--state-info)"; }}
         onBlur={(event) => { event.currentTarget.style.outline = "none"; }}
+        {...dragProps(flavour.id)}
         style={{
           all: "unset",
-          cursor: "pointer",
+          cursor: onReorder ? (isDragging ? "grabbing" : "grab") : "pointer",
           ...cellStyle,
           ...selectedRing,
           transition: "transform 150ms, box-shadow 150ms",
+          // Only while a drag is live: the case has to stay scrollable with a
+          // finger right up until the hold turns into a drag.
+          ...(onReorder && draggingId ? { touchAction: "none" as const } : null),
+          ...(isDragging ? { opacity: 0.4 } : null),
+          ...(isDropTarget
+            ? { boxShadow: "0 0 0 2px var(--brand-primary)", borderRadius: 12 }
+            : null),
         }}
       >
         {body}
@@ -443,6 +571,7 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
             style={{ ...selectGridStyle, minWidth: "max-content", paddingBottom: 4 }}
           >
             {cells}
+            {trailingCell}
           </div>
         </div>
         {atCap && maxSelections != null && (
@@ -480,6 +609,7 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
       >
         <div className={className} style={{ ...selectGridStyle, minWidth: "max-content", paddingBottom: 4 }}>
           {cells}
+          {trailingCell}
         </div>
       </div>
     );
@@ -489,6 +619,7 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
   return (
     <div className={className} style={gridStyle}>
       {cells}
+      {trailingCell}
     </div>
   );
 }

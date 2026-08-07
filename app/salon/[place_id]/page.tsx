@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/src/lib/supabase/server";
+import { isVitrineSortMode, sortVitrineFlavours, type VitrineSortMode } from "@/src/lib/vitrine-order";
 import type { IceCreamLog } from "@/src/components/FeedCard";
 import {
   applyResolvedFlavoursToLogRow,
@@ -56,12 +57,15 @@ export default async function SalonPage({
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Ordered client-side below rather than here: the salon's stored sort mode
+  // arrives in the same round trip as this query, and running the ordering
+  // through the same function the dashboard uses is what makes "one order"
+  // true instead of two implementations that agree until they don't.
   const vitrineSelect = supabase
     .from("vitrine_flavours_resolved")
     .select("*")
     .eq("salon_place_id", placeId)
-    .eq("is_visible", true)
-    .order("input_name", { ascending: true });
+    .eq("is_visible", true);
 
   const [{ data: logsData }, { data: profileRow }, { data: vitrineData }] = await Promise.all([
     supabase
@@ -82,7 +86,22 @@ export default async function SalonPage({
     applyResolvedFlavoursToLogRow(row),
   ) as unknown as IceCreamLog[];
   let profile = profileRow ?? null;
-  const vitrineResolvedRows = (vitrineData ?? []) as SalonVitrineResolvedRow[];
+  const vitrineSortMode = isVitrineSortMode(
+    (profileRow as { vitrine_sort_mode?: unknown } | null)?.vitrine_sort_mode,
+  )
+    ? ((profileRow as unknown as { vitrine_sort_mode: VitrineSortMode }).vitrine_sort_mode)
+    : "created";
+
+  // The view exposes vitrine_flavour_id/input_name; map those onto the id/name
+  // the ordering helper expects without dropping the rest of the row.
+  const vitrineResolvedRows = sortVitrineFlavours(
+    ((vitrineData ?? []) as SalonVitrineResolvedRow[]).map((row) => ({
+      ...row,
+      id: (row as unknown as { vitrine_flavour_id: string }).vitrine_flavour_id,
+      name: (row as unknown as { input_name: string }).input_name,
+    })),
+    vitrineSortMode,
+  ) as unknown as SalonVitrineResolvedRow[];
 
   if (logs.length === 0) {
     const name = await lookupPlaceName(placeId);
