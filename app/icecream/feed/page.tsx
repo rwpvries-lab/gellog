@@ -137,14 +137,20 @@ export default async function IceCreamFeedPage() {
     <AppShell variant="wash" className="pt-4">
         <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <span className="min-w-0" aria-hidden />
+          {/* DesktopNav carries the logo from `lg:` up — showing it here too
+              stacks two of them down the middle of the page. */}
           <Link
             href="/icecream/feed"
-            className="flex justify-center"
+            className="flex justify-center lg:hidden"
             aria-label="Gellog feed home"
           >
             <GellogLogo size={40} priority />
           </Link>
-          <div className="flex min-w-0 justify-end">
+          {/* col-start-3 is load-bearing: the logo above is display:none from
+              `lg:` up, which drops it out of grid flow entirely, and without an
+              explicit column this auto-places into the middle `auto` track and
+              the bell drifts to the centre of the page. */}
+          <div className="col-start-3 flex min-w-0 justify-end">
             <Link
               href="/settings"
               className="flex h-10 w-10 items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-surface)] hover:text-[color:var(--color-teal)]"

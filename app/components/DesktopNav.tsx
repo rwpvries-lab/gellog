@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, Store } from "lucide-react";
 import { Icon } from "@/src/components/icons";
 import { GellogLogo } from "./GellogLogo";
 import {
@@ -11,7 +11,10 @@ import {
   RIGHT_ITEMS,
   isNavHiddenPath,
   isNavItemActive,
+  salonNavLabel,
+  salonNavTarget,
   type NavItem,
+  type OwnedSalon,
 } from "./navItems";
 
 function NavLink({ item }: { item: NavItem }) {
@@ -46,11 +49,14 @@ function NavLink({ item }: { item: NavItem }) {
  *
  * Items come from the shared navItems module so the two bars stay in step.
  */
-export function DesktopNav() {
+export function DesktopNav({ ownedSalons }: { ownedSalons: OwnedSalon[] }) {
   const pathname = usePathname();
   if (isNavHiddenPath(pathname)) {
     return null;
   }
+
+  const salonHref = salonNavTarget(ownedSalons);
+  const salonActive = pathname.startsWith("/my-salons") || pathname.includes("/dashboard");
 
   return (
     <header
@@ -76,6 +82,28 @@ export function DesktopNav() {
           {[...LEFT_ITEMS, ...RIGHT_ITEMS].map((item) => (
             <NavLink key={item.href} item={item} />
           ))}
+
+          {/* Owners only — salonNavTarget returns null when there's nothing to
+              manage, so this never shows for the vast majority of users. */}
+          {salonHref ? (
+            <Link
+              href={salonHref}
+              aria-current={salonActive ? "page" : undefined}
+              className="pressable flex min-h-[44px] max-w-[14rem] items-center gap-2 rounded-full px-3 font-sans text-sm font-medium transition-opacity hover:opacity-80"
+              style={{
+                color: salonActive
+                  ? "var(--color-teal)"
+                  : "var(--color-text-secondary)",
+              }}
+            >
+              <Store
+                size={20}
+                strokeWidth={salonActive ? 2.25 : 1.75}
+                aria-hidden
+              />
+              <span className="truncate">{salonNavLabel(ownedSalons)}</span>
+            </Link>
+          ) : null}
         </div>
 
         <Link

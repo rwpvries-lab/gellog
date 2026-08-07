@@ -11,10 +11,16 @@ export default function IceCreamFeedLoading() {
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
         <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <span className="min-w-0" aria-hidden />
-          <Link href="/icecream/feed" className="flex justify-center" aria-hidden tabIndex={-1}>
+          <Link
+            href="/icecream/feed"
+            className="flex justify-center lg:hidden"
+            aria-hidden
+            tabIndex={-1}
+          >
             <GellogLogo size={40} priority />
           </Link>
-          <div className="flex min-w-0 justify-end">
+          {/* Explicit column — see the note in the feed page's header. */}
+          <div className="col-start-3 flex min-w-0 justify-end">
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full text-[color:var(--color-text-tertiary)]"
               aria-hidden
