@@ -2,6 +2,7 @@ import { SocialLogin, type SocialLoginError } from "@capgo/capacitor-social-logi
 import { Capacitor } from "@capacitor/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { registerPushNotifications } from "@/src/lib/native-push";
+import { usernameStepOr } from "@/src/lib/username-step";
 
 /**
  * Native Google Sign-In for the Capacitor iOS and Android shells (Option A remote URL).
@@ -172,7 +173,7 @@ export async function completeGoogleSignIn(
   next: string,
 ): Promise<void> {
   await signInWithGoogle(supabase);
-  router.push(next);
+  router.push(await usernameStepOr(supabase, next));
   router.refresh();
   setTimeout(() => void registerPushNotifications(supabase), 500);
 }

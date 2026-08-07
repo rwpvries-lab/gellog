@@ -15,6 +15,10 @@ export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = sanitizeNextPath(searchParams.get("next") ?? "/feed");
+  // Reassigned only to the fixed username step below, with `next` (already
+  // sanitized above) percent-encoded into it — so the value embedded in the
+  // HTML/JS response stays free of quotes, brackets and separators.
+  let destination = next;
 
   if (code) {
     const supabase = await createClient();
@@ -28,9 +32,16 @@ export async function GET(request: Request) {
         // Check if profile exists; create one if not (OAuth users skip the signup flow)
         const { data: existing } = await supabase
           .from("profiles")
-          .select("id")
+          .select("id, username_confirmed")
           .eq("id", user.id)
           .maybeSingle();
+
+        // Anyone who never picked a handle goes through the one-time step
+        // first: their username was derived from their email and their real
+        // name was copied in from the provider.
+        if (!existing || !existing.username_confirmed) {
+          destination = `/welcome/username?next=${encodeURIComponent(next)}`;
+        }
 
         if (!existing) {
           const emailPrefix = (user.email ?? "user")
@@ -57,7 +68,7 @@ export async function GET(request: Request) {
       // (200) HTML document that performs its own top-level navigation instead
       // of another redirect hop, so the browser treats it as a genuine page
       // load rather than a further bounce.
-      const target = `${origin}${next}`;
+      const target = `${origin}${destination}`;
       return new NextResponse(
         `<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${target}"></head><body><script>location.replace(${JSON.stringify(target)})</script></body></html>`,
         { headers: { "Content-Type": "text/html" } },

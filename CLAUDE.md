@@ -38,7 +38,7 @@ Gellog is a mobile-first PWA for logging and discovering gelato / ice cream ("St
 - Mobile-first; bottom navigation for signed-in users (hidden during log creation flow)
 - App Router conventions throughout (`page.tsx`, `layout.tsx`, server components where possible)
 - Supabase client: `src/lib/supabase/client.ts` (browser), `server.ts` (server), `admin.ts` (service role)
-- **Middleware is `proxy.ts`**, not `middleware.ts` (Next.js 16 rename) — exported function is `proxy`, not `middleware`
+- **Middleware is `src/middleware.ts`**, exporting `middleware` (the `proxy.ts` rename was never adopted here)
 - Server-only imports guarded with `import 'server-only'`
 - Icons from `lucide-react`; charts via `recharts`
 - No test suite currently — verify changes manually
@@ -57,7 +57,7 @@ Gellog is a mobile-first PWA for logging and discovering gelato / ice cream ("St
 
 ## Native app (Capacitor — iOS / Android)
 - **Approach: Option A — remote-URL wrapper, NOT static export.** `webDir` (`capacitor-webdir/`) is just a placeholder loading screen; the native shell loads the live hosted app via Capacitor `server.url` (pointed at the `www` host to skip the apex redirect). Lives on `feature/capacitor-ios`.
-- **Why static export (`output: 'export'`) was ruled out:** Gellog depends on server-side features that static export breaks — API routes (`app/api/places/*`, `app/api/stripe/*`), middleware (`proxy.ts`), and server components / SSR. Export would also force `next/image` `unoptimized`. Wrapping the deployed Vercel app keeps the full server stack intact with zero architectural compromise.
+- **Why static export (`output: 'export'`) was ruled out:** Gellog depends on server-side features that static export breaks — API routes (`app/api/places/*`, `app/api/stripe/*`), middleware (`src/middleware.ts`), and server components / SSR. Export would also force `next/image` `unoptimized`. Wrapping the deployed Vercel app keeps the full server stack intact with zero architectural compromise.
 - **"Option A + native plugins"** = the remote wrapper plus genuine native features layered on for Apple approval + UX: push notifications, geolocation, camera, Sign in with Apple. Apple rejects bare repackaged websites, so at least one real native capability must ship.
 - **Native-only divergence:** consumer Stripe upgrade/payment UI is hidden in the native iOS build (Apple IAP policy on digital subscriptions). Web and native payment surfaces intentionally differ here.
 - **Reuse for future projects (e.g. 30 Seconds):** Option A is the fast path when a product is *already* a deployed web app that needs server features — wrap remote + add native plugins. Choose a true native rewrite only when the product genuinely needs it (offline-first, App-Store-only party games, IAP-first revenue), per the Decisions Log.
