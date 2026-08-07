@@ -1,6 +1,7 @@
 "use client";
 
 import { GellogLogo } from "@/app/components/GellogLogo";
+import { PasswordField } from "@/src/components/PasswordField";
 import { createClient } from "@/src/lib/supabase/client";
 import { userFacingAuthMessage } from "@/src/lib/userFacingError";
 import { useRouter } from "next/navigation";
@@ -324,24 +325,15 @@ export default function SignupPage() {
                     placeholder="username"
                   />
                 </div>
-                <div>
-                  <label
-                    htmlFor="signup-password"
-                    className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-                  >
-                    Password
-                  </label>
-                  <input
-                    id="signup-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    autoComplete="new-password"
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder-zinc-400 focus:border-[color:var(--border-focus)] focus:outline-none focus:ring-1 focus:ring-[color:var(--border-focus)]"
-                    minLength={6}
-                  />
-                </div>
+                <PasswordField
+                  id="signup-password"
+                  label="Password"
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                />
                 <p className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
                   By signing up you agree to our{" "}
                   <Link

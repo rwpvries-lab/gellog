@@ -2,7 +2,7 @@
 
 import { PlaceholderScoop } from "@/src/components/Gelato/PlaceholderScoop";
 import { createClient } from "@/src/lib/supabase/client";
-import { getCurrentPosition } from "@/src/lib/geolocation";
+import { checkGeolocationPermission, getCurrentPosition } from "@/src/lib/geolocation";
 import { LocationPermissionBanner } from "@/src/components/LocationPermissionBanner";
 import { ICE_CREAM_AUTOCOMPLETE_DESCRIPTION_TERMS } from "@/src/lib/looksLikeIceCreamSalon";
 import { LOCATION_DENIED_USER_MESSAGE } from "@/src/lib/locationMessages";
@@ -107,6 +107,32 @@ export function SalonInput({ value, onPlaceSelect, userId, onOpenMap }: SalonInp
         setRecentSalons(unique);
       });
   }, [userId]);
+
+  // Silently bias predictions toward the user's location when permission is
+  // already granted — never prompt for it from this screen. Without this the
+  // ref only ever got set by the "add salon manually" locate button, so in
+  // practice autocomplete ran unbiased. Mirrors Step1_SalonDate.
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    let cancelled = false;
+    void checkGeolocationPermission().then((state) => {
+      if (cancelled || state !== "granted") return;
+      getCurrentPosition(
+        (pos) => {
+          if (cancelled) return;
+          userLocationRef.current = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          };
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 },
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {

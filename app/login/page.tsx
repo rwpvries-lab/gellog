@@ -1,6 +1,7 @@
 "use client";
 
 import { GellogLogo } from "@/app/components/GellogLogo";
+import { PasswordField } from "@/src/components/PasswordField";
 import { createClient } from "@/src/lib/supabase/client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -192,23 +193,14 @@ export default function LoginPage() {
                 placeholder="you@example.com"
               />
             </div>
-            <div>
-              <label
-                htmlFor="login-password"
-                className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-              >
-                Password
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder-zinc-400 focus:border-[color:var(--border-focus)] focus:outline-none focus:ring-1 focus:ring-[color:var(--border-focus)]"
-              />
-            </div>
+            <PasswordField
+              id="login-password"
+              label="Password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+              required
+            />
             <button
               type="submit"
               disabled={loading}

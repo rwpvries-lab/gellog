@@ -8,6 +8,8 @@ import { LOCATION_DENIED_USER_MESSAGE } from "@/src/lib/locationMessages";
 import { getCurrentPosition } from "@/src/lib/geolocation";
 import { pickPhoto } from "@/src/lib/camera";
 import { isNativePlatform } from "@/src/lib/platform";
+import { PhotoCropper } from "@/src/components/PhotoCropper";
+import { LOG_PHOTO_ASPECT } from "@/src/lib/imageUtils";
 import { Camera, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { LogFlowAction, LogFlowState, WeatherData } from "../logFlowReducer";
@@ -35,9 +37,41 @@ export function Step3_Details({
   dispatch: React.Dispatch<LogFlowAction>;
 }) {
   const photoInputRef = useRef<HTMLInputElement>(null);
+  // Raw pick awaiting a crop; the reducer only ever receives the cropped file.
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [weatherBanner, setWeatherBanner] = useState<string | null>(null);
   const [weatherAttemptDone, setWeatherAttemptDone] = useState(false);
   const [weatherIsHistorical, setWeatherIsHistorical] = useState(false);
+
+  // Preview the cropped file the log will actually publish with.
+  useEffect(() => {
+    const file = state.step3.photoFile;
+    if (!file) {
+      setPhotoPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [state.step3.photoFile]);
+
+  function openPhotoPicker() {
+    setPhotoError(null);
+    if (isNativePlatform()) {
+      void (async () => {
+        try {
+          const file = await pickPhoto();
+          if (file) setPendingPhoto(file);
+        } catch {
+          setPhotoError("We couldn't open your photos. Check app permissions.");
+        }
+      })();
+      return;
+    }
+    photoInputRef.current?.click();
+  }
 
   const visitedAt = buildVisitedAt(state.step1.date, state.step1.hour, state.step1.minute);
   const todayVisit = isVisitToday(state.step1.date);
@@ -260,30 +294,56 @@ export function Step3_Details({
           <p className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-[color:var(--text-tertiary)]">
             Photo
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (isNativePlatform()) {
-                // Native iOS: present the camera/library source picker.
-                void (async () => {
-                  try {
-                    const file = await pickPhoto();
-                    if (file) dispatch({ type: "SET_PHOTO", file });
-                  } catch {
-                    // Permission denied or capture failed — leave photo unset.
-                  }
-                })();
-              } else {
-                photoInputRef.current?.click();
-              }
-            }}
-            className="flex h-[120px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[color:var(--border-default)] bg-[color:var(--background-primary)]"
-          >
-            <Camera className="h-6 w-6 text-[color:var(--brand-primary)]" strokeWidth={2} aria-hidden />
-            <span className="font-sans text-sm text-[color:var(--text-secondary)]">
-              {state.step3.photoFile ? state.step3.photoFile.name : "Tap to add photo"}
-            </span>
-          </button>
+          {photoPreview ? (
+            <div className="flex flex-col gap-2">
+              {/* Same aspect the feed and log detail render at — this is exactly
+                  how the photo will appear once published. */}
+              <div
+                style={{ aspectRatio: String(LOG_PHOTO_ASPECT) }}
+                className="relative w-full overflow-hidden rounded-2xl bg-[color:var(--background-tertiary)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoPreview}
+                  alt="Your log photo"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={openPhotoPicker}
+                  className="pressable flex-1 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--background-primary)] px-3 py-2 font-sans text-sm font-medium text-[color:var(--text-primary)]"
+                >
+                  Change photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dispatch({ type: "SET_PHOTO", file: null });
+                    setPhotoError(null);
+                  }}
+                  className="pressable rounded-xl border border-[color:var(--border-default)] bg-[color:var(--background-primary)] px-3 py-2 font-sans text-sm font-medium text-[color:var(--text-secondary)]"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={openPhotoPicker}
+              className="pressable flex h-[120px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[color:var(--border-default)] bg-[color:var(--background-primary)]"
+            >
+              <Camera className="h-6 w-6 text-[color:var(--brand-primary)]" strokeWidth={2} aria-hidden />
+              <span className="font-sans text-sm text-[color:var(--text-secondary)]">
+                Tap to add photo
+              </span>
+            </button>
+          )}
+          {photoError ? (
+            <p className="font-sans text-sm text-[color:var(--text-secondary)]">{photoError}</p>
+          ) : null}
           <input
             ref={photoInputRef}
             type="file"
@@ -291,9 +351,21 @@ export function Step3_Details({
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
-              dispatch({ type: "SET_PHOTO", file });
+              if (file) setPendingPhoto(file);
+              // Allow re-picking the same file straight after a cancel.
+              e.target.value = "";
             }}
           />
+          {pendingPhoto ? (
+            <PhotoCropper
+              file={pendingPhoto}
+              onCancel={() => setPendingPhoto(null)}
+              onConfirm={(cropped) => {
+                dispatch({ type: "SET_PHOTO", file: cropped });
+                setPendingPhoto(null);
+              }}
+            />
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2">

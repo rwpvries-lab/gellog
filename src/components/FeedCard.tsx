@@ -4,6 +4,7 @@ import { RatingStarsDisplay } from "@/app/components/RatingStars";
 import { Gelato } from "@/src/components/Gelato/Gelato";
 import { Toast, useToast, copyToClipboard } from "@/src/components/Toast";
 import { ReportLogButton } from "@/src/components/ReportLogButton";
+import { LogPhoto } from "@/src/components/LogPhoto";
 import type { LogFlavour } from "@/src/lib/log-flavours-resolved";
 import type { BaseToken, CrumbleToken, DrizzleToken, GelatoTokens } from "@/src/lib/gelato-tokens";
 import { createClient } from "@/src/lib/supabase/client";
@@ -626,19 +627,16 @@ export function FeedCard({
           <>
             {/* Variant A: photo header with rating badge */}
             {feedHeroVisible && photoUrl ? (
-              <div className="relative aspect-[16/10] w-full overflow-hidden">
+              <div className="relative w-full overflow-hidden">
                 {!photoImgError ? (
-                  <Image
+                  <LogPhoto
                     src={photoUrl}
                     alt={`Photo from ${log.salon_name}`}
-                    width={800}
-                    height={500}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
+                    sizes="(max-width: 768px) 100vw, 768px"
                     onError={() => setPhotoErrorLogId(log.id)}
                   />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-[color:var(--brand-secondary)]">
+                  <div className="flex aspect-[4/3] w-full flex-col items-center justify-center bg-[color:var(--brand-secondary)]">
                     <span className="text-3xl font-bold text-[color:var(--text-inverse)]">
                       {photoInitial}
                     </span>
@@ -1033,17 +1031,13 @@ export function FeedCard({
 
           {/* Photo */}
           {canSeePhoto && photoUrl && !photoImgError ? (
-            <div className="relative mt-3 aspect-[4/3] w-full overflow-hidden rounded-2xl">
-              <Image
-                src={photoUrl}
-                alt={`Photo from ${log.salon_name}`}
-                width={400}
-                height={300}
-                className="h-full w-full object-cover"
-                loading="lazy"
-                onError={() => setPhotoErrorLogId(log.id)}
-              />
-            </div>
+            <LogPhoto
+              src={photoUrl}
+              alt={`Photo from ${log.salon_name}`}
+              sizes="(max-width: 768px) 100vw, 768px"
+              onError={() => setPhotoErrorLogId(log.id)}
+              className="mt-3 rounded-2xl"
+            />
           ) : canSeePhoto && photoUrl && photoImgError ? (
             <div className="mt-3 flex aspect-[4/3] w-full flex-col items-center justify-center rounded-2xl bg-[color:var(--brand-secondary)]">
               <span className="text-3xl font-bold text-[color:var(--text-inverse)]">
