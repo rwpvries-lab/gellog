@@ -28,8 +28,13 @@ setup("authenticate test user", async ({ page }) => {
     await termsButton.click();
   }
 
-  await page.getByLabel(/email/i).fill(email);
-  await page.getByLabel(/password/i).fill(password);
+  // Target the fields by their exact labels rather than a loose regex. The
+  // password field now sits next to a "Show password" reveal toggle, which
+  // /password/i also matched — two elements, and Playwright's strict mode fails
+  // the run. Exact labels can't collide with a control that merely mentions the
+  // field it acts on.
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: /^log in$/i }).click();
 
   await expect(page).not.toHaveURL(/\/login/);
