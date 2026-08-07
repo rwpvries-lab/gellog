@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { BottomNav } from "./BottomNav"
+import { DesktopNav } from "./DesktopNav"
 import { SplashScreen } from "./SplashScreen"
 
 const SESSION_KEY = "gellog-splash-dismissed-session"
@@ -55,12 +56,15 @@ export function SplashWrapper({ children, user }: SplashWrapperProps) {
           contentVisible ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
+        {user && !hideBottomNav ? <DesktopNav /> : null}
         <div
           className={
             user
               ? hideBottomNav
                 ? "min-h-screen"
-                : "min-h-screen pb-28"
+                : // The bottom bar only exists below `lg:`, so the space it
+                  // reserves has to go away at the width DesktopNav takes over.
+                  "min-h-screen pb-28 lg:pb-0"
               : "min-h-screen"
           }
         >
