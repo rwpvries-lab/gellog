@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_VITRINE_SORT_MODE,
   closeDisplaySession,
   isVitrineSortMode,
   moveFlavour,
@@ -162,6 +163,28 @@ describe("display sessions", () => {
       closeDisplaySession({ display_started_at: null, total_display_seconds: null }, Date.now())
         .total_display_seconds,
     ).toBe(0);
+  });
+});
+
+describe("DEFAULT_VITRINE_SORT_MODE", () => {
+  // Guards a deploy-time regression: the public salon page used to hard-code
+  // .order("input_name"). Any other default silently rearranges the flavour
+  // display on every existing salon's public page the moment this ships.
+  it("is alphabetical, matching what the public page did before the setting existed", () => {
+    expect(DEFAULT_VITRINE_SORT_MODE).toBe("name");
+  });
+
+  it("orders a board the same way the old hard-coded query did", () => {
+    const board = [
+      f("c", "Strawberry", "2026-01-01T00:00:00Z", 1),
+      f("a", "Banana", "2026-02-01T00:00:00Z", 2),
+      f("b", "Chocolate", "2026-03-01T00:00:00Z", 3),
+    ];
+    expect(sortVitrineFlavours(board, DEFAULT_VITRINE_SORT_MODE).map((x) => x.name)).toEqual([
+      "Banana",
+      "Chocolate",
+      "Strawberry",
+    ]);
   });
 });
 

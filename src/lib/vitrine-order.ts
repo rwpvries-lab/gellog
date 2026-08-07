@@ -10,6 +10,14 @@
 export const VITRINE_SORT_MODES = ["created", "name", "custom"] as const;
 export type VitrineSortMode = (typeof VITRINE_SORT_MODES)[number];
 
+/**
+ * Alphabetical, because that is what the public salon page did before this
+ * setting existed — it hard-coded .order("input_name"). Defaulting to anything
+ * else silently rearranges every existing salon's shop window on deploy.
+ * Mirrors the column default set in migration 042.
+ */
+export const DEFAULT_VITRINE_SORT_MODE: VitrineSortMode = "name";
+
 export function isVitrineSortMode(value: unknown): value is VitrineSortMode {
   return (
     typeof value === "string" &&

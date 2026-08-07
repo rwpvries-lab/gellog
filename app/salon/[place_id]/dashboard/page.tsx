@@ -1,7 +1,7 @@
 import { fetchSalonDashboardWeather } from "@/src/lib/salonDashboardWeather";
 import { computeSalonPeakGrid } from "@/src/lib/salonPeakGrid";
 import { createClient } from "@/src/lib/supabase/server";
-import { isVitrineSortMode } from "@/src/lib/vitrine-order";
+import { DEFAULT_VITRINE_SORT_MODE, isVitrineSortMode } from "@/src/lib/vitrine-order";
 import { redirect } from "next/navigation";
 import { DashboardClient, type OwnerSalonOption } from "./DashboardClient";
 import type { Suggestion, VitrineFlavour, VitrineVisibilityLogRow } from "./FlavourBoard";
@@ -267,7 +267,7 @@ export default async function SalonDashboardPage({
     initialSuggestions: (suggestionsData ?? []) as Suggestion[],
     vitrineSortMode: isVitrineSortMode(salonProfile.vitrine_sort_mode)
       ? salonProfile.vitrine_sort_mode
-      : "created",
+      : DEFAULT_VITRINE_SORT_MODE,
     initialVitrineLog: (vitrineLogRaw ?? []) as VitrineVisibilityLogRow[],
   };
 

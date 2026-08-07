@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/src/lib/supabase/server";
-import { isVitrineSortMode, sortVitrineFlavours, type VitrineSortMode } from "@/src/lib/vitrine-order";
+import { DEFAULT_VITRINE_SORT_MODE, isVitrineSortMode, sortVitrineFlavours, type VitrineSortMode } from "@/src/lib/vitrine-order";
 import type { IceCreamLog } from "@/src/components/FeedCard";
 import {
   applyResolvedFlavoursToLogRow,
@@ -90,7 +90,7 @@ export default async function SalonPage({
     (profileRow as { vitrine_sort_mode?: unknown } | null)?.vitrine_sort_mode,
   )
     ? ((profileRow as unknown as { vitrine_sort_mode: VitrineSortMode }).vitrine_sort_mode)
-    : "created";
+    : DEFAULT_VITRINE_SORT_MODE;
 
   // The view exposes vitrine_flavour_id/input_name; map those onto the id/name
   // the ordering helper expects without dropping the rest of the row.

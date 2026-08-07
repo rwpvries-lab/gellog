@@ -3,6 +3,7 @@
 import { createClient } from "@/src/lib/supabase/client";
 import {
   closeDisplaySession,
+  DEFAULT_VITRINE_SORT_MODE,
   moveFlavour,
   nextDisplayPosition,
   openDisplaySession,
@@ -72,7 +73,7 @@ export function FlavourBoard({
   placeId,
   initialFlavours,
   initialSuggestions,
-  initialSortMode = "created",
+  initialSortMode = DEFAULT_VITRINE_SORT_MODE,
   onVisibilityLogAppend,
   onFlavoursSnapshot,
 }: Props) {
