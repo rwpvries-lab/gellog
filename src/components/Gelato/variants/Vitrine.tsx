@@ -1,7 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { useRef } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { GelatoTokens } from "@/src/lib/gelato-tokens";
 import { BASE_TOKENS, DRIZZLE_TOKENS } from "@/src/lib/gelato-tokens";
 import { getCrumbleFill, makeCrumbleDots } from "./shared";
@@ -36,6 +36,16 @@ export type VitrineProps = {
   maxSelections?: number;
   /** Use the compact scroll layout (88 px tubs, 8 px gap) without interactive select behaviour. */
   narrow?: boolean;
+  /**
+   * Rendered as a final cell in the same grid, so an owner-facing "add" tile
+   * lines up with the real tubs instead of approximating their size.
+   */
+  trailingCell?: ReactNode;
+  /**
+   * Enables drag-to-reorder. Called with the dragged tub and the one it was
+   * dropped on; the caller owns the resulting order.
+   */
+  onReorder?: (fromId: string, toId: string) => void;
 };
 
 type LegacyVitrineProps = {
@@ -185,6 +195,43 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
   const legacyMaxWidth = isLegacyProps(props) ? props.size : undefined;
 
   const narrow = isLegacyProps(props) ? false : (props.narrow ?? false);
+  const trailingCell = isLegacyProps(props) ? undefined : props.trailingCell;
+  const onReorder = isLegacyProps(props) ? undefined : props.onReorder;
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+
+  /** Drag wiring, applied per cell only when the caller opted into reordering. */
+  const dragProps = (id: string) =>
+    onReorder
+      ? {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => {
+            setDraggingId(id);
+            e.dataTransfer.effectAllowed = "move";
+            // Firefox ignores drags with no payload.
+            e.dataTransfer.setData("text/plain", id);
+          },
+          onDragEnd: () => {
+            setDraggingId(null);
+            setDropTargetId(null);
+          },
+          onDragOver: (e: React.DragEvent) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            if (draggingId && draggingId !== id) setDropTargetId(id);
+          },
+          onDragLeave: () => {
+            setDropTargetId((current) => (current === id ? null : current));
+          },
+          onDrop: (e: React.DragEvent) => {
+            e.preventDefault();
+            const fromId = draggingId || e.dataTransfer.getData("text/plain");
+            setDraggingId(null);
+            setDropTargetId(null);
+            if (fromId && fromId !== id) onReorder(fromId, id);
+          },
+        }
+      : {};
   const selectedCount = selectedFlavourIds?.length ?? 0;
   const atCap = maxSelections != null && selectedCount >= maxSelections;
 
@@ -394,6 +441,9 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
       );
     }
 
+    const isDragging = draggingId === flavour.id;
+    const isDropTarget = dropTargetId === flavour.id;
+
     return (
       <button
         key={flavour.id}
@@ -405,12 +455,17 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
         onMouseLeave={(event) => { event.currentTarget.style.transform = "scale(1)"; }}
         onFocus={(event) => { event.currentTarget.style.outline = "2px solid var(--state-info)"; }}
         onBlur={(event) => { event.currentTarget.style.outline = "none"; }}
+        {...dragProps(flavour.id)}
         style={{
           all: "unset",
-          cursor: "pointer",
+          cursor: onReorder ? "grab" : "pointer",
           ...cellStyle,
           ...selectedRing,
           transition: "transform 150ms, box-shadow 150ms",
+          ...(isDragging ? { opacity: 0.4 } : null),
+          ...(isDropTarget
+            ? { boxShadow: "0 0 0 2px var(--brand-primary)", borderRadius: 12 }
+            : null),
         }}
       >
         {body}
@@ -443,6 +498,7 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
             style={{ ...selectGridStyle, minWidth: "max-content", paddingBottom: 4 }}
           >
             {cells}
+            {trailingCell}
           </div>
         </div>
         {atCap && maxSelections != null && (
@@ -480,6 +536,7 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
       >
         <div className={className} style={{ ...selectGridStyle, minWidth: "max-content", paddingBottom: 4 }}>
           {cells}
+          {trailingCell}
         </div>
       </div>
     );
@@ -489,6 +546,7 @@ export function Vitrine(props: VitrineProps | LegacyVitrineProps) {
   return (
     <div className={className} style={gridStyle}>
       {cells}
+      {trailingCell}
     </div>
   );
 }

@@ -84,9 +84,19 @@ export function gelatoTokensFromNullableTokens(
   if (base_token == null) {
     return { base: "cream", drizzle: "none", crumble: "none" };
   }
+  // Validated rather than cast: these values are free text in the database, and
+  // an unrecognised one used to reach BASE_TOKENS[...].hex and throw, taking the
+  // whole vitrine — and so the whole salon page — down with it. Falling back
+  // renders a plain tub instead, which is a far better failure than a blank page.
   return {
-    base: base_token as BaseToken,
-    drizzle: (drizzle_token ?? "none") as DrizzleToken,
-    crumble: (crumble_token ?? "none") as CrumbleToken,
+    base: base_token in BASE_TOKENS ? (base_token as BaseToken) : "cream",
+    drizzle:
+      drizzle_token != null && drizzle_token in DRIZZLE_TOKENS
+        ? (drizzle_token as DrizzleToken)
+        : "none",
+    crumble:
+      crumble_token != null && crumble_token in CRUMBLE_TOKENS
+        ? (crumble_token as CrumbleToken)
+        : "none",
   };
 }

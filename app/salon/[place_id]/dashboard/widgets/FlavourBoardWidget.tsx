@@ -8,6 +8,7 @@ export function FlavourBoardWidget({ data }: { data: DashboardData }) {
         placeId={data.placeId}
         initialFlavours={data.initialVitrineFlavours}
         initialSuggestions={data.initialSuggestions}
+        initialSortMode={data.vitrineSortMode}
         onVisibilityLogAppend={data.onVisibilityLogAppend}
         onFlavoursSnapshot={data.onFlavoursSnapshot}
       />

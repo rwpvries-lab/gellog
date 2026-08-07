@@ -402,6 +402,13 @@ export type FlavourBuilderModalProps = {
   existingFlavour?: VitrineFlavour | null;
   onSave: (flavour: VitrineFlavour) => void;
   onClose: () => void;
+  /**
+   * Since tubs are the only way into editing, everything that used to live on
+   * the old list row has to be reachable from here — otherwise removing a
+   * flavour or taking it off display would have no home at all.
+   */
+  onDelete?: (flavour: VitrineFlavour) => void;
+  onToggleDisplay?: (flavour: VitrineFlavour) => void;
 };
 
 function drizzleTokenToHex(token: DrizzleToken): string {
@@ -421,8 +428,11 @@ export function FlavourBuilderModal({
   existingFlavour,
   onSave,
   onClose,
+  onDelete,
+  onToggleDisplay,
 }: FlavourBuilderModalProps) {
   const existing = existingFlavour;
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const safeBase = (
     existing?.base_token && existing.base_token in BASE_TOKENS
@@ -956,7 +966,48 @@ export function FlavourBuilderModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 rounded-b-3xl border-t border-zinc-200/70 bg-white/30 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-end gap-3 rounded-b-3xl border-t border-zinc-200/70 bg-white/30 px-6 py-4">
+          {existing && (onDelete || onToggleDisplay) ? (
+            <div className="mr-auto flex flex-wrap items-center gap-2">
+              {onToggleDisplay ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleDisplay(existing)}
+                  className="rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50"
+                >
+                  {existing.is_visible ? "Take off display" : "Put on display"}
+                </button>
+              ) : null}
+              {onDelete ? (
+                confirmDelete ? (
+                  <span className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onDelete(existing)}
+                      className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+                    >
+                      Delete for good
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="text-sm font-medium text-zinc-500 hover:text-zinc-700"
+                    >
+                      Keep
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-red-600 transition hover:border-red-200 hover:bg-red-50"
+                  >
+                    Delete
+                  </button>
+                )
+              ) : null}
+            </div>
+          ) : null}
           <button
             type="button"
             onClick={onClose}

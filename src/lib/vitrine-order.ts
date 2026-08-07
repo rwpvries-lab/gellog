@@ -139,7 +139,8 @@ export type ClosedSession = {
   total_display_seconds: number;
 };
 
-export function openDisplaySession(nowIso: string): OpenedSession {
+/** `nowIso` is injectable for tests; callers in components should omit it. */
+export function openDisplaySession(nowIso: string = new Date().toISOString()): OpenedSession {
   return { is_visible: true, display_started_at: nowIso };
 }
 
@@ -150,7 +151,7 @@ export function openDisplaySession(nowIso: string): OpenedSession {
  */
 export function closeDisplaySession(
   flavour: { display_started_at: string | null; total_display_seconds: number | null },
-  nowMs: number,
+  nowMs: number = Date.now(),
 ): ClosedSession {
   const started = flavour.display_started_at;
   const elapsed = started

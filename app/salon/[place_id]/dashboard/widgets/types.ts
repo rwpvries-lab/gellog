@@ -6,6 +6,7 @@ import type {
   VitrineFlavour,
   VitrineVisibilityLogRow,
 } from "../FlavourBoard";
+import type { VitrineSortMode } from "@/src/lib/vitrine-order";
 
 export type Tier = "free" | "basic" | "pro";
 
@@ -202,6 +203,8 @@ export type DashboardData = {
   salonHasCoordinates: boolean;
   initialVitrineFlavours: VitrineFlavour[];
   initialSuggestions: Suggestion[];
+  /** Stored on the salon: it's the public vitrine order, not a dashboard-only view. */
+  vitrineSortMode: VitrineSortMode;
   visibilityLog: VitrineVisibilityLogRow[];
   flavourNameById: Record<string, string>;
   onVisibilityLogAppend: (row: VitrineVisibilityLogRow) => void;
