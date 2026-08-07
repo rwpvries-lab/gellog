@@ -48,6 +48,20 @@ export default async function RootLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Drives the nav's salon entry point. Owning nothing means no button at all,
+  // so the ~all users who don't run a gelateria never see it. Fetched here
+  // rather than in the client nav so it server-renders with the rest of the
+  // shell instead of popping in a beat later.
+  const { data: ownedSalonRows } = user
+    ? await supabase
+        .from("salon_profiles")
+        .select("place_id, salon_name")
+        .eq("owner_id", user.id)
+        .eq("is_claimed", true)
+        .order("salon_name", { ascending: true })
+    : { data: null };
+  const ownedSalons = ownedSalonRows ?? [];
+
   // Only enable Clarity in production deploys where a project ID is configured
   // (also loads inside the Capacitor webview, which just renders this same
   // hosted page — see CLAUDE.md native app notes).
@@ -71,7 +85,9 @@ export default async function RootLayout({
       </head>
       <body className="font-sans antialiased">
         <ThemeProvider>
-          <SplashWrapper user={!!user}>{children}</SplashWrapper>
+          <SplashWrapper user={!!user} ownedSalons={ownedSalons}>
+            {children}
+          </SplashWrapper>
         </ThemeProvider>
         {clarityEnabled && clarityProjectId && (
           <>

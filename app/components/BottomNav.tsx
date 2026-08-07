@@ -3,50 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
-import { Icon, type IconName } from "@/src/components/icons";
-
-type NavItem = {
-  href: string;
-  label: string;
-  icon: IconName;
-  matchPrefixes: string[];
-};
-
-const LEFT_ITEMS: NavItem[] = [
-  {
-    href: "/icecream/feed",
-    label: "Home",
-    icon: "GellogHome",
-    matchPrefixes: ["/icecream/feed", "/feed"],
-  },
-  {
-    href: "/map",
-    label: "Map",
-    icon: "GellogDirections",
-    matchPrefixes: ["/map"],
-  },
-];
-
-const RIGHT_ITEMS: NavItem[] = [
-  {
-    href: "/search",
-    label: "Search",
-    icon: "GellogSearch",
-    matchPrefixes: ["/search"],
-  },
-  {
-    href: "/icecream/profile",
-    label: "Profile",
-    icon: "GellogProfile",
-    matchPrefixes: ["/profile", "/icecream/profile"],
-  },
-];
+import { Icon } from "@/src/components/icons";
+import {
+  LEFT_ITEMS,
+  NEW_LOG_HREF,
+  RIGHT_ITEMS,
+  isNavHiddenPath,
+  isNavItemActive,
+  type NavItem,
+} from "./navItems";
 
 function NavIconLink({ item }: { item: NavItem }) {
   const pathname = usePathname();
-  const isActive = item.matchPrefixes.some((prefix) =>
-    pathname.startsWith(prefix),
-  );
+  const isActive = isNavItemActive(item, pathname);
 
   return (
     <Link
@@ -67,12 +36,13 @@ function NavIconLink({ item }: { item: NavItem }) {
 
 export function BottomNav() {
   const pathname = usePathname();
-  if (pathname.startsWith("/icecream/logs/new")) {
+  if (isNavHiddenPath(pathname)) {
     return null;
   }
 
+  // DesktopNav takes over from `lg:` up.
   return (
-    <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30">
+    <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30 lg:hidden">
       <div className="pointer-events-auto mx-auto max-w-2xl">
         <div
           style={{
@@ -91,7 +61,7 @@ export function BottomNav() {
 
             <div className="flex shrink-0 items-center justify-center px-1">
               <Link
-                href="/icecream/logs/new"
+                href={NEW_LOG_HREF}
                 className="pressable flex h-12 w-12 items-center justify-center rounded-full transition hover:brightness-110"
                 style={{
                   background: "var(--color-teal)",
