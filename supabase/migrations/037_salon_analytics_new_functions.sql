@@ -1,5 +1,5 @@
 -- New salon dashboard analytics functions. Same hardening convention as
--- 029_salon_analytics_owner_tier_gating.sql: SECURITY DEFINER,
+-- 036_salon_analytics_owner_tier_gating.sql: SECURITY DEFINER,
 -- SET search_path = '', schema-qualified references, owner+tier check
 -- folded into the WHERE clause so unauthorized calls return zero rows.
 

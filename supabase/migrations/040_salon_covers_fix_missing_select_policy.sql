@@ -2,7 +2,7 @@
 -- uploads to salon-covers failed 100% of the time with "new row violates
 -- row-level security policy", even for the correct owner.
 --
--- Root cause: 031_salon_dashboard_advisor_hardening.sql dropped the
+-- Root cause: 038_salon_dashboard_advisor_hardening.sql dropped the
 -- "Public read salon covers" SELECT policy to close a get_advisors
 -- public_bucket_allows_listing warning (unrestricted anon listing). That
 -- policy was the ONLY SELECT policy on the bucket. Supabase's storage
